@@ -1,0 +1,473 @@
+.
+├── classifier
+│   ├── admin.py
+│   ├── apps.py
+│   ├── __init__.py
+│   ├── migrations
+│   │   ├── __init__.py
+│   │   └── __pycache__
+│   │       └── __init__.cpython-36.pyc
+│   ├── model_inspector.py
+│   ├── models.py
+│   ├── __pycache__
+│   │   ├── admin.cpython-36.pyc
+│   │   ├── apps.cpython-36.pyc
+│   │   ├── __init__.cpython-36.pyc
+│   │   ├── models.cpython-36.pyc
+│   │   ├── urls.cpython-36.pyc
+│   │   └── views.cpython-36.pyc
+│   ├── templates
+│   │   └── classifier
+│   │       ├── result.html
+│   │       └── upload.html
+│   ├── tests.py
+│   ├── urls.py
+│   └── views.py
+├── db.sqlite3
+├── file_structure.txt
+├── manage.py
+├── media
+│   ├── A_012.jpg
+│   ├── BS_681.jpg
+│   ├── H_1250_cIYij6J.jpg
+│   ├── H_1250.jpg
+│   ├── H_1250_pyJ9Zid.jpg
+│   ├── H_1604_hjcKYp7.jpg
+│   ├── H_1604.jpg
+│   ├── H_1604_P497sAt.jpg
+│   ├── H_2100_0h9EimE.jpg
+│   ├── H_2100.jpg
+│   ├── H_548.jpg
+│   ├── H_756_ChH1aGz.jpg
+│   ├── H_756_G4Bn7iH.jpg
+│   ├── H_756.jpg
+│   ├── LB_239.jpg
+│   ├── LB_2643.jpg
+│   ├── LB_410.jpg
+│   ├── LM_018.jpg
+│   ├── LM_027_6Sielq0.jpg
+│   ├── LM_027.jpg
+│   ├── LM_027_pbpvVvY.jpg
+│   ├── LM_039.jpg
+│   ├── LM_054_7ofBPA7.jpg
+│   ├── LM_054_J5Ap98E.jpg
+│   ├── LM_054.jpg
+│   ├── LM_054_jUXe0ym.jpg
+│   ├── LM_054_YcFxigq.jpg
+│   ├── LM_126_dcPjCLV.jpg
+│   ├── LM_126.jpg
+│   ├── LM_126_PmlOrkM.jpg
+│   └── LM_174.jpg
+├── ResNet50_model
+│   ├── best_model.pth
+│   └── final_model.pth
+├── tomato_disease
+│   ├── asgi.py
+│   ├── __init__.py
+│   ├── __pycache__
+│   │   ├── __init__.cpython-36.pyc
+│   │   ├── settings.cpython-36.pyc
+│   │   ├── urls.cpython-36.pyc
+│   │   └── wsgi.cpython-36.pyc
+│   ├── settings.py
+│   ├── urls.py
+│   └── wsgi.py
+├── tomato_disease_model2.pth
+├── tomato_disease_model.pth
+├── tomato_disease_model_restnet_101.pth
+└── tomato_disease_model_restnet50.pth
+
+
+
+##tomato_disease/urls.py (project directory)
+from django.contrib import admin
+from django.urls import path, include
+
+urlpatterns = [
+    path('admin/', admin.site.urls),
+    path('', include('classifier.urls')),
+]
+
+
+
+
+## classifier/urls.py (app directory)
+from django.urls import path
+from . import views
+from django.conf import settings
+from django.conf.urls.static import static
+
+urlpatterns = [
+    path('', views.upload_image, name='upload'),
+    path('predict/', views.predict_disease, name='predict'),
+] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+
+
+
+
+## classifier/model_inspector.py (app directory)
+import torch
+import torch.nn as nn
+import torchvision.models as models
+
+class TomatoDiseaseClassifier(nn.Module):
+    def __init__(self, num_classes):
+        super().__init__()
+        resnet = models.resnet50(pretrained=True)
+        #resnet = models.resnet101(pretrained=True)
+        self.conv1 = resnet.conv1
+        self.bn1 = resnet.bn1
+        self.relu = resnet.relu
+        self.maxpool = resnet.maxpool
+        self.layer1 = resnet.layer1
+        self.layer2 = resnet.layer2
+        self.layer3 = resnet.layer3
+        self.layer4 = resnet.layer4
+        self.avgpool = resnet.avgpool
+        # for ResNet 18-50
+        self.fc = nn.Linear(512, num_classes)
+        # for ResNet 101-152
+        #self.fc = nn.Linear(2048, num_classes)
+        
+    def forward(self, x):
+        x = self.conv1(x)
+        x = self.bn1(x)
+        x = self.relu(x)
+        x = self.maxpool(x)
+        x = self.layer1(x)
+        x = self.layer2(x)
+        x = self.layer3(x)
+        x = self.layer4(x)
+        x = self.avgpool(x)
+        x = torch.flatten(x, 1)
+        x = self.fc(x)
+        return x
+
+def inspect_model():
+    # Load the model state dict
+    # for ResNet 18-50
+    state_dict = torch.load('ResNet50_model/final_model.pth', map_location='cpu')
+    # for ResNet 101-152
+    #state_dict = torch.load('tomato_disease_model_restnet_101.pth', map_location='cpu')
+    
+    
+    # Get the number of classes from the final layer
+    if 'fc.weight' in state_dict:
+        num_classes = state_dict['fc.weight'].size(0)
+        print(f"Number of classes in the model: {num_classes}")
+    
+    # Load the full model to inspect parameters
+    model = TomatoDiseaseClassifier(num_classes)
+    model.load_state_dict(state_dict)
+    
+    # Print model structure
+    print("\nModel Structure:")
+    print(model)
+    
+    # Print final layer details
+    print("\nFinal Layer (fc) Shape:")
+    print(f"Weight shape: {model.fc.weight.shape}")
+    print(f"Bias shape: {model.fc.bias.shape}")
+
+if __name__ == "__main__":
+    inspect_model()
+
+
+
+# classifier/views.py (app directory)
+import torch
+import torchvision.transforms as transforms
+from PIL import Image
+from django.shortcuts import render
+from django.conf import settings
+from django.core.files.storage import FileSystemStorage
+import torch.nn as nn
+import torchvision.models as models
+
+class TomatoDiseaseClassifier(nn.Module):
+    def __init__(self, num_classes):
+        super().__init__()
+        resnet = models.resnet101(pretrained=True)
+        self.conv1 = resnet.conv1
+        self.bn1 = resnet.bn1
+        self.relu = resnet.relu
+        self.maxpool = resnet.maxpool
+        self.layer1 = resnet.layer1
+        self.layer2 = resnet.layer2
+        self.layer3 = resnet.layer3
+        self.layer4 = resnet.layer4
+        self.avgpool = resnet.avgpool
+        # self.fc = nn.Linear(512, num_classes)
+        self.fc = nn.Linear(2048, num_classes)
+        
+    def forward(self, x):
+        x = self.conv1(x)
+        x = self.bn1(x)
+        x = self.relu(x)
+        x = self.maxpool(x)
+        x = self.layer1(x)
+        x = self.layer2(x)
+        x = self.layer3(x)
+        x = self.layer4(x)
+        x = self.avgpool(x)
+        x = torch.flatten(x, 1)
+        x = self.fc(x)
+        return x
+
+def upload_image(request):
+    """View function for the image upload page"""
+    return render(request, 'classifier/upload.html')
+
+def predict_disease(request):
+    if request.method == 'POST' and request.FILES['image']:
+        # Save uploaded image
+        fs = FileSystemStorage()
+        image_file = request.FILES['image']
+        filename = fs.save(image_file.name, image_file)
+        image_path = fs.path(filename)
+        
+        # Load and preprocess image
+        image = Image.open(image_path)
+        transform = transforms.Compose([
+            transforms.Resize((224, 224)),
+            transforms.ToTensor(),
+            transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])
+        ])
+        image_tensor = transform(image).unsqueeze(0)
+        
+        # Load model
+        device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+        model = TomatoDiseaseClassifier(num_classes=len(settings.DISEASE_CLASSES))
+        # model.load_state_dict(torch.load('tomato_disease_model2.pth', map_location=device))
+        model.load_state_dict(torch.load('tomato_disease_model_restnet_101.pth', map_location=device))
+        model.eval()
+        
+        # Make prediction
+        with torch.no_grad():
+            outputs = model(image_tensor)
+            _, predicted = torch.max(outputs, 1)
+            disease = settings.DISEASE_CLASSES[predicted.item()]
+            confidence = torch.nn.functional.softmax(outputs, dim=1)[0] * 100
+            confidence = confidence[predicted].item()
+
+            # Get treatment recommendation
+            treatment = settings.TREATMENT_RECOMMENDATIONS.get(disease, "No recommendation available.")
+        
+        # Clean up
+        fs.delete(filename)
+        
+        context = {
+            'disease': disease,
+            'confidence': f"{confidence:.2f}%",
+            'treatment': treatment,
+            'image_url': fs.url(filename)
+        }
+        return render(request, 'classifier/result.html', context)
+    
+    return render(request, 'classifier/upload.html')
+
+
+
+
+
+##tomato_disease/settings.py (project directory)
+"""
+Django settings for tomato_disease project.
+
+Generated by 'django-admin startproject' using Django 3.2.25.
+
+For more information on this file, see
+https://docs.djangoproject.com/en/3.2/topics/settings/
+
+For the full list of settings and their values, see
+https://docs.djangoproject.com/en/3.2/ref/settings/
+"""
+import os
+from pathlib import Path
+
+# Build paths inside the project like this: BASE_DIR / 'subdir'.
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+# Quick-start development settings - unsuitable for production
+# See https://docs.djangoproject.com/en/3.2/howto/deployment/checklist/
+
+# SECURITY WARNING: keep the secret key used in production secret!
+SECRET_KEY = 'django-insecure-um5onzv6qhznczg(2h1g%&+el3qr8-v5jj_@641ip303sg65+c'
+
+# SECURITY WARNING: don't run with debug turned on in production!
+DEBUG = True
+
+ALLOWED_HOSTS = []
+
+
+# Application definition
+
+INSTALLED_APPS = [
+    'django.contrib.admin',
+    'django.contrib.auth',
+    'django.contrib.contenttypes',
+    'django.contrib.sessions',
+    'django.contrib.messages',
+    'django.contrib.staticfiles',
+    'rest_framework',
+    'classifier',
+]
+
+
+MEDIA_URL = '/media/'
+MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
+
+# List of disease classes (update based on your model)
+DISEASE_CLASSES = [
+    # 'Anthracnose',
+    # 'Bacterial_spot',
+    # 'Bacterial Wilt',
+    # 'Buckeye Rot',
+    # 'Early_blight',
+    # 'Fusarium Wilt',
+    # 'Gray spot',
+    # 'healthy',
+    # 'Late_blight',
+    # 'Leaf_Mold',
+    # 'Mosaic_virus'
+    # 'Pith Necrosis',
+    # 'powdery_mildew'
+    # 'Septoria_leaf_spot',
+    # 'Spider_mites Two-spotted_spider_mite',
+    # 'Spotted Wilt',
+    # 'Target_Spot',
+    # 'Yellow_Leaf_Curl_Virus' #-- end
+    'Anthracnose',
+    'Bacterial_spot',
+    'Bacterial Wilt',
+    'Black mold',
+    'Buckeye Rot',
+    'Early_blight',
+    'Fusarium Wilt',
+    'Gray spot',
+    'healthy',
+    'Late_blight',
+    'Leaf_Miner',
+    'Leaf_Mold',
+    'Mosaic_virus',
+    'Pith Necrosis',
+    'powdery_mildew',
+    'Septoria_leaf_spot',
+    'Spider_mites Two-spotted_spider_mite',
+    'Spotted Wilt',
+    'Target_Spot',
+    'Tomato_mosaic_virus',
+    'Tomato_Yellow_Leaf_Curl_Virus'
+]
+
+# Recommended treatments
+TREATMENT_RECOMMENDATIONS = {
+    'Anthracnose': 'Apply fungicides like chlorothalonil and improve drainage.',
+    'Bacterial_spot': 'Use copper-based fungicides and remove infected plants.',
+    'Bacterial Wilt': 'Destroy infected plants and solarize the soil.',
+    'Black mold': 'Improve ventilation and apply appropriate fungicides.',
+    'Buckeye Rot': 'Use fungicides containing chlorothalonil or mancozeb.',
+    'Early_blight': 'Spray with fungicides such as chlorothalonil or copper-based sprays.',
+    'Fusarium Wilt': 'Use resistant varieties and rotate crops.',
+    'Gray spot': 'Apply preventive fungicides and maintain proper spacing.',
+    'healthy': 'No disease detected. Maintain regular crop care.',
+    'Late_blight': 'Use fungicides like mancozeb and remove infected plants immediately.',
+    'Leaf_Miner': 'Apply insecticides and introduce natural predators like parasitic wasps.',
+    'Leaf_Mold': 'Ensure good air circulation and apply sulfur-based fungicides.',
+    'Mosaic_virus': 'Control insects (like aphids) and remove infected plants.',
+    'Pith Necrosis': 'Improve soil drainage and avoid excessive nitrogen.',
+    'powdery_mildew': 'Apply sulfur-based or potassium bicarbonate fungicides.',
+    'Septoria_leaf_spot': 'Remove infected leaves and apply fungicides regularly.',
+    'Spider_mites Two-spotted_spider_mite': 'Use miticides or introduce predatory mites.',
+    'Spotted Wilt': 'Control thrips (insect vectors) and use resistant varieties.',
+    'Target_Spot': 'Apply fungicides like azoxystrobin and practice crop rotation.',
+    'Tomato_mosaic_virus': 'Remove infected plants and sanitize equipment.',
+    'Tomato_Yellow_Leaf_Curl_Virus': 'Control whiteflies and plant resistant varieties.',
+}
+
+
+MIDDLEWARE = [
+    'django.middleware.security.SecurityMiddleware',
+    'django.contrib.sessions.middleware.SessionMiddleware',
+    'django.middleware.common.CommonMiddleware',
+    'django.middleware.csrf.CsrfViewMiddleware',
+    'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'django.contrib.messages.middleware.MessageMiddleware',
+    'django.middleware.clickjacking.XFrameOptionsMiddleware',
+]
+
+ROOT_URLCONF = 'tomato_disease.urls'
+
+TEMPLATES = [
+    {
+        'BACKEND': 'django.template.backends.django.DjangoTemplates',
+        'DIRS': [],
+        'APP_DIRS': True,
+        'OPTIONS': {
+            'context_processors': [
+                'django.template.context_processors.debug',
+                'django.template.context_processors.request',
+                'django.contrib.auth.context_processors.auth',
+                'django.contrib.messages.context_processors.messages',
+            ],
+        },
+    },
+]
+
+WSGI_APPLICATION = 'tomato_disease.wsgi.application'
+
+
+# Database
+# https://docs.djangoproject.com/en/3.2/ref/settings/#databases
+
+DATABASES = {
+    'default': {
+        'ENGINE': 'django.db.backends.sqlite3',
+        'NAME': BASE_DIR / 'db.sqlite3',
+    }
+}
+
+
+# Password validation
+# https://docs.djangoproject.com/en/3.2/ref/settings/#auth-password-validators
+
+AUTH_PASSWORD_VALIDATORS = [
+    {
+        'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
+    },
+    {
+        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+    },
+    {
+        'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
+    },
+    {
+        'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
+    },
+]
+
+
+# Internationalization
+# https://docs.djangoproject.com/en/3.2/topics/i18n/
+
+LANGUAGE_CODE = 'en-us'
+
+TIME_ZONE = 'UTC'
+
+USE_I18N = True
+
+USE_L10N = True
+
+USE_TZ = True
+
+
+# Static files (CSS, JavaScript, Images)
+# https://docs.djangoproject.com/en/3.2/howto/static-files/
+
+STATIC_URL = '/static/'
+
+# Default primary key field type
+# https://docs.djangoproject.com/en/3.2/ref/settings/#default-auto-field
+
+DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'

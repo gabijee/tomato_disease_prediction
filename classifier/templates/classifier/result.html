@@ -1,0 +1,51 @@
+# classifier/templates/classifier/result.html
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Classification Result</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .result {
+            border: 1px solid #ccc;
+            padding: 20px;
+            margin-top: 20px;
+            text-align: center;
+        }
+        .back-btn {
+            background-color: #4CAF50;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-block;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Classification Result</h1>
+    <div class="result">
+        <h2>Predicted Disease: {{ disease }}</h2>
+        <p>Confidence: {{ confidence }}</p>
+        
+        {% if cause %}
+          <p><strong>Cause:</strong> {{ cause }}</p>
+        {% endif %}
+
+        {% if treatment %}
+          <p><strong>Treatment:</strong> {{ treatment }}</p>
+        {% endif %}
+
+        <img src="{{ image_url }}" alt="Uploaded Image" style="max-width:400px;"><br>
+
+        <a href="{% url 'upload' %}" class="back-btn">Analyze Another Image</a>
+    </div>
+</body>
+</html>
